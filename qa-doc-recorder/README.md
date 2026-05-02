@@ -1,0 +1,263 @@
+# QA Documentation Recorder
+
+A production-ready, local-only Chrome Extension + Python tool that automatically captures manual testing sessions, extracts DOM context to generate professional test steps, captures screenshots, exports structured JSON, and compiles polished Word documents matching enterprise QA formatting standards.
+
+## 🎯 Features
+
+- **Zero External Dependencies**: No APIs, no LLMs, no cloud services - everything runs locally
+- **Deterministic Step Generation**: Uses DOM accessibility trees for consistent, professional QA phrasing
+- **Hotkey Capture**: `Ctrl+Shift+S` for steps, `Ctrl+Shift+V` for verification points
+- **Automatic DOM Parsing**: Extracts element context using aria-labels, titles, and semantic structure
+- **Professional Word Output**: Generates formatted .docx files matching enterprise templates
+- **Chrome Manifest V3**: Modern extension architecture with service worker background
+
+## 📁 Project Structure
+
+```
+qa-doc-recorder/
+├── extension/
+│   ├── manifest.json      # Extension configuration (MV3)
+│   ├── background.js      # Service worker for state & screenshot management
+│   ├── content.js         # DOM parsing & step generation
+│   ├── popup.html         # Extension UI
+│   └── popup.js           # Popup interaction logic
+├── builder/
+│   ├── generate_doc.py    # Word document generator
+│   └── requirements.txt   # Python dependencies
+└── README.md              # This file
+```
+
+## 🛠️ Installation
+
+### 1. Install Chrome Extension
+
+1. Open Chrome and navigate to `chrome://extensions/`
+2. Enable **Developer Mode** (toggle in top-right corner)
+3. Click **Load unpacked**
+4. Select the `extension/` folder from this project
+5. The QA Documentation Recorder icon should appear in your toolbar
+
+### 2. Install Python Dependencies
+
+```bash
+cd builder/
+pip install -r requirements.txt
+```
+
+Requirements:
+- Python 3.10+
+- python-docx==1.1.2
+- Pillow==10.4.0
+
+## 📖 Usage Workflow
+
+### Recording a Test Session
+
+1. **Start Recording**
+   - Click the extension icon in Chrome
+   - Click **Start Recording** button
+   - Status indicator will turn green with pulsing animation
+
+2. **Navigate Your Application**
+   - Open the web application you want to test
+   - Perform your test actions normally
+
+3. **Capture Steps**
+   - Press `Ctrl+Shift+S` to capture an action step + screenshot
+   - Press `Ctrl+Shift+V` to mark a verification point
+   - Each capture logs the current DOM context and takes a screenshot
+
+4. **Stop Recording**
+   - Click the extension icon
+   - Click **Stop Recording**
+
+5. **Export Session**
+   - Click **Export Session JSON** button
+   - File saves as `test_session_TIMESTAMP.json`
+
+### Generating Word Document
+
+```bash
+python builder/generate_doc.py test_session_TIMESTAMP.json
+```
+
+This generates `test_session_TIMESTAMP.docx` in the same directory.
+
+## 🔧 How It Works
+
+### Extension Architecture
+
+#### Content Script (`content.js`)
+- Injected into all web pages
+- **DOM Parsing Priority**:
+  1. `aria-label` attribute
+  2. `title` attribute
+  3. `placeholder` (for inputs)
+  4. Trimmed `innerText`
+  5. Tag name fallback
+- **Section Detection**: Traverses DOM tree to find semantic containers (nav, main, section, headings)
+- **MutationObserver**: Detects URL/title changes for navigation tracking
+- Generates deterministic action descriptions like:
+  - "Navigated to [link text]"
+  - "Clicked on [button text]"
+  - "Verified: [element] is in expected state"
+
+#### Background Service Worker (`background.js`)
+- Manages recording state across tabs
+- Handles hotkey commands (`chrome.commands.onCommand`)
+- Captures screenshots via `chrome.tabs.captureVisibleTab`
+- Stores session data in `chrome.storage.local`
+- Exports JSON via `chrome.downloads.download`
+
+#### Popup UI (`popup.html` + `popup.js`)
+- Clean, minimal interface
+- Real-time status updates
+- Toggle recording state
+- Export session JSON
+
+### Word Document Generator (`generate_doc.py`)
+
+Reads the exported JSON and produces a formatted Word document:
+
+- **Header Section**: Title, user story placeholder, tester info, date
+- **Grouped by Section**: Steps organized by DOM-detected sections
+- **Auto-numbered Steps**: Sequential numbering across document
+- **Screenshots**: Resized to max 650px width, centered, with captions
+- **Timestamps**: Formatted under each screenshot
+- **Result Indicators**: Green "✅ Result: Pass" at end of each section
+- **Footer**: Session ID and generator info
+
+## 📄 Word Output Template
+
+The generated document follows this exact structure:
+
+```
+Test Session Report
+User Story: [Placeholder for manual DevOps attachment]
+Tester: Auto-Generated | Date: [ISO/Local Date]
+─────────────────────────────────────────────────────
+
+🔹 Test Scenario: [Section Name from DOM]
+1. [Action Step - bold]
+   [Centered Screenshot, 650px max, gray border]
+   Screenshot 1 | [Timestamp]
+2. [Next Step]
+   [Screenshot]
+✅ Result: Pass (green text)
+
+[Repeat per section]
+
+─────────────────────────────────────────────────────
+Generated by QA Documentation Recorder | Session ID: [...]
+```
+
+## 🎹 Keyboard Shortcuts
+
+| Shortcut | Action |
+|----------|--------|
+| `Ctrl+Shift+S` | Capture action step + screenshot |
+| `Ctrl+Shift+V` | Mark verification point |
+
+## 📦 Session JSON Format
+
+```json
+{
+  "id": "session_2024-01-15T10-30-00",
+  "exportDate": "2024-01-15T10:35:00.000Z",
+  "metadata": {
+    "totalSteps": 5,
+    "actionSteps": 3,
+    "verificationSteps": 2
+  },
+  "steps": [
+    {
+      "stepNumber": 1,
+      "id": "step_1705315800000_abc123",
+      "type": "action",
+      "action": "Clicked on Submit button",
+      "section": "Section: main",
+      "elementInfo": {
+        "tagName": "button",
+        "text": "Submit",
+        "role": "button"
+      },
+      "url": "https://example.com/form",
+      "pageTitle": "Contact Form",
+      "screenshot": "data:image/png;base64,...",
+      "timestamp": "2024-01-15T10:30:00.000Z",
+      "formattedTime": "01/15/2024, 10:30:00 AM"
+    }
+  ]
+}
+```
+
+## 🔒 Privacy & Security
+
+- **No Network Calls**: Extension does not make any external requests
+- **Local Storage Only**: All data stored in `chrome.storage.local`
+- **No Telemetry**: Zero analytics or tracking
+- **No Cloud Processing**: Everything runs on your machine
+- **Screenshots Stay Local**: Base64 images never leave your browser
+
+## ⚠️ Troubleshooting
+
+### Extension not capturing steps
+- Ensure recording is started (green indicator)
+- Refresh the page if content script didn't load
+- Check Chrome's extension console for errors
+
+### Screenshots are blank
+- Make sure the tab is fully loaded
+- Some protected pages (chrome://, about:blank) cannot be captured
+- Try focusing the target window before pressing hotkey
+
+### Word generation fails
+- Verify Python 3.10+ is installed
+- Run `pip install -r requirements.txt`
+- Ensure input JSON file exists and is valid
+- Check that screenshots have valid base64 data
+
+### DOM context seems wrong
+- The extension uses the currently focused element
+- Click or tab to the target element before capturing
+- Elements without accessible names may show generic descriptions
+
+## 📝 Best Practices
+
+1. **Start fresh for each test scenario** - Stop recording and export before starting a new test case
+2. **Capture at logical breakpoints** - After each significant action or state change
+3. **Use verification points** - Mark expected states with `Ctrl+Shift+V`
+4. **Keep sessions focused** - 5-15 steps per session is ideal for readability
+5. **Review before exporting** - Check step count in popup before export
+
+## 🚀 Production Deployment
+
+For team deployment:
+
+1. Package the extension:
+   ```bash
+   # In extension/ directory
+   zip -r qa-doc-recorder.zip *
+   ```
+
+2. Distribute via:
+   - Chrome Enterprise policies
+   - Unpacked extension instructions
+   - Chrome Web Store (requires developer account)
+
+3. Share the `builder/` folder with your QA team
+
+## 📄 License
+
+This project is provided as-is for enterprise QA documentation automation. No external license restrictions beyond Chrome Extension policies.
+
+## 🤝 Support
+
+For issues or questions:
+1. Check the Troubleshooting section above
+2. Review Chrome's extension console (`chrome://extensions/` → Inspect views)
+3. Verify Python script output for detailed error messages
+
+---
+
+**Built for Windows + Chrome | Zero APIs | Zero LLMs | 100% Local**
